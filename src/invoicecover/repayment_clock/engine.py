@@ -1,6 +1,6 @@
 from collections import defaultdict
 from datetime import date
-from .contracts import CashBook, CashDisposition, CashEntry, CashTransfer, Settlement
+from .contracts import CashBook, CashDisposition, CashEntry, CashTransfer, Dispute, Settlement
 from decimal import Decimal, InvalidOperation
 
 
@@ -24,7 +24,7 @@ def transfer_row(row):
     )
 
 
-def visible_transfers(rows, as_of):
+def classify_transfers(rows, as_of):
     withheld = []
     candidates = defaultdict(set)
     for raw in rows:
@@ -56,25 +56,27 @@ def visible_transfers(rows, as_of):
             continue
         candidates[row.receipt].add(row)
     usable = []
+    disputes = []
     for receipt, entries in sorted(candidates.items()):
         if len(entries) != 1:
             withheld.append(
                 CashEntry(receipt, "", 0, 0, CashDisposition.AMBIGUOUS, None)
             )
+            disputes.append(Dispute(receipt, tuple(sorted(entries))))
         else:
             usable.append(next(iter(entries)))
-    return usable, withheld
+    return usable, withheld, tuple(disputes)
 
 
-def reconcile(bills, rows, as_of):
+def settle(bills, transfers, held=()):
     book = {bill.number: bill for bill in bills}
     if len(book) != len(bills):
         raise ValueError("重复账单")
-    transfers, held = visible_transfers(rows, as_of)
+    custody = list(held)
     by_invoice = defaultdict(list)
     for transfer in transfers:
         if transfer.invoice not in book:
-            held.append(
+            custody.append(
                 CashEntry(
                     transfer.receipt,
                     transfer.invoice,
@@ -118,8 +120,19 @@ def reconcile(bills, rows, as_of):
         )
     return CashBook(
         tuple(statements),
-        tuple(sorted(held, key=lambda item: (item.receipt, item.flag, item.suspense))),
+        tuple(sorted(custody, key=lambda item: (item.receipt, item.flag, item.suspense))),
     )
+
+
+def reconcile(bills, rows, as_of):
+    usable, held, disputes = classify_transfers(rows, as_of)
+    book = settle(bills, usable, held)
+    return CashBook(book.statements, book.custody, tuple(usable), disputes)
+
+
+def project(bills, ledger, chosen):
+    """按选定去向推演抵扣；实账现金簿保持不变。"""
+    return settle(bills, (*ledger.transfers, *chosen))
 
 
 def settled_late(statement, due, observed):

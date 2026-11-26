@@ -30,13 +30,21 @@ def preliminary(aging, score, policy):
     )
 
 
-def dispatch(vintages, scores, policy):
+def dispatch(vintages, scores, policy, rulings=None):
     by_debtor = {row.debtor: row for row in scores}
     if len(by_debtor) != len(scores) or set(by_debtor) != {
         row.debtor for row in vintages
     }:
         raise ValueError("评分册与账龄户记录不一致")
-    proposed = [preliminary(row, by_debtor[row.debtor], policy) for row in vintages]
+    rulings = rulings or {}
+    if not set(rulings) <= set(by_debtor):
+        raise ValueError("争议裁定涉及评分册外的经销商")
+    proposed = []
+    for row in vintages:
+        ruling = rulings.get(row.debtor)
+        proposed.append(
+            ruling if ruling is not None else preliminary(row, by_debtor[row.debtor], policy)
+        )
     if len(proposed) != len({row.debtor for row in proposed}):
         raise ValueError("每户只能进入一次待审排序")
     queue = sorted(

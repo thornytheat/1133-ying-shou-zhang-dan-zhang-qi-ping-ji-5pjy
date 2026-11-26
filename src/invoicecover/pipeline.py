@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from .credit_terms import disputes
 from .credit_terms.seat_replay import review_pressure
 from .repayment_clock.vintage_matching import recovery_records, recovery_snapshot
 from .term_scorecard.score_evaluation import evaluate_folds, reliability_notes
@@ -23,7 +24,12 @@ def run(capacity=None):
     history = aging.training_periods(DATA / "matured_month_end_snapshots.csv", AS_OF)
     risk_model = model.fit(history, SPLIT)
     scores = model.evaluate_book(risk_model, accounts)
-    queue = review.dispatch(accounts, scores, review.ReviewPolicy(seats))
+    policy = review.ReviewPolicy(seats)
+    verdicts = disputes.evaluate(
+        invoices.bills, cash, accounts, scores, risk_model.card, policy, AS_OF
+    )
+    rulings = {debtor: verdict.decision for debtor, verdict in verdicts.items()}
+    queue = review.dispatch(accounts, scores, policy, rulings)
     distribution = collection.drift(
         collection.historical_probabilities(risk_model.card),
         [row.probability for row in scores],
@@ -46,7 +52,8 @@ def run(capacity=None):
     forecast_evidence = {**model.evidence(risk_model), "独立留出": holdout}
     credit_evidence = {
         **review.evidence(queue),
-        "额度复盘": review_pressure(accounts, scores, queue.policy),
+        "争议推演": disputes.evidence(verdicts),
+        "额度复盘": review_pressure(accounts, scores, queue.policy, rulings),
     }
     cash_evidence = {
         **payments.evidence(cash),
@@ -58,6 +65,7 @@ def run(capacity=None):
             "进入复核": seats - queue.open_seats,
             "未结余额（元）": integrity.cents_open / 100,
             "未达评分支持": distribution.excluded,
+            "争议自动裁定": sum(verdict.automatic for verdict in verdicts.values()),
         },
         "columns": {
             "debtor": "经销商",

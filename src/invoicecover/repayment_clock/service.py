@@ -29,11 +29,20 @@ def evidence(ledger: CashBook):
         }
         for row in ledger.custody
     ]
+    disputes = [
+        {
+            "回单": row.receipt,
+            "候选去向": [transfer.invoice for transfer in row.transfers],
+            "金额（分）": [transfer.cents for transfer in row.transfers],
+        }
+        for row in ledger.disputes
+    ]
     return {
         "title": "回款时点",
         "summary": f"回款 {ledger.received / 100:,.2f} 元，暂挂或迟到 {len(quarantine)} 笔",
         "records": rows,
         "quarantine": quarantine,
+        "disputes": disputes,
     }
 
 

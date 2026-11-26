@@ -15,7 +15,7 @@ class CapacityPoint:
     added_reviewed_cents: int
 
 
-def compare_limits(vintages, scores, base, limits):
+def compare_limits(vintages, scores, base, limits, rulings=None):
     ordered = sorted(set(limits))
     if not ordered or min(ordered) < 0 or max(ordered) > 100:
         raise ValueError("额度比较范围无效")
@@ -25,7 +25,7 @@ def compare_limits(vintages, scores, base, limits):
         policy = ReviewPolicy(
             limit, base.high_risk, base.medium_risk, base.severe_cents
         )
-        board = dispatch(vintages, scores, policy)
+        board = dispatch(vintages, scores, policy, rulings)
         active = [row for row in board.decisions if row.term == Term.REVIEW]
         pending = [row for row in board.decisions if row.term == Term.WAIT]
         identities = {row.debtor for row in active}
@@ -58,12 +58,12 @@ def compare_limits(vintages, scores, base, limits):
     return tuple(points)
 
 
-def compare_thresholds(vintages, scores, seats, high_values):
+def compare_thresholds(vintages, scores, seats, high_values, rulings=None):
     if any(not 0.42 < value < 1 for value in high_values):
         raise ValueError("人工线必须超过缩短账期阈值")
     result = []
     for value in sorted(set(high_values)):
-        queue = dispatch(vintages, scores, ReviewPolicy(seats, high_risk=value))
+        queue = dispatch(vintages, scores, ReviewPolicy(seats, high_risk=value), rulings)
         terms = {
             name.value: sum(row.term == name for row in queue.decisions)
             for name in Term
@@ -80,9 +80,9 @@ def compare_thresholds(vintages, scores, seats, high_values):
     return result
 
 
-def review_pressure(vintages, scores, policy):
+def review_pressure(vintages, scores, policy, rulings=None):
     points = compare_limits(
-        vintages, scores, policy, [0, 1, policy.seats, max(policy.seats, 12), 100]
+        vintages, scores, policy, [0, 1, policy.seats, max(policy.seats, 12), 100], rulings
     )
     records = [
         {
@@ -100,6 +100,6 @@ def review_pressure(vintages, scores, policy):
     return {
         "额度曲线": records,
         "阈值清单": compare_thresholds(
-            vintages, scores, policy.seats, [0.6, 0.72, 0.82]
+            vintages, scores, policy.seats, [0.6, 0.72, 0.82], rulings
         ),
     }

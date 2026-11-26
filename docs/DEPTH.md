@@ -10,7 +10,7 @@ AI/ML / 传统ML
 | M2 回款时点 | 回款时点 | 按实际到账次序逐分抵扣溢缴暂挂 | `src/invoicecover/repayment_clock/contracts.py` `src/invoicecover/repayment_clock/engine.py` `src/invoicecover/repayment_clock/service.py` | `tests/test_repayment_clock.py` |
 | M3 账龄特征 | 账龄特征 | 账龄分桶与折内中心化 | `src/invoicecover/aging_features/contracts.py` `src/invoicecover/aging_features/engine.py` `src/invoicecover/aging_features/service.py` | `tests/test_aging_features.py` |
 | M4 账期建模 | 账期建模 | 时序逻辑回归、保序校准和分布外拦截 | `src/invoicecover/term_scorecard/contracts.py` `src/invoicecover/term_scorecard/engine.py` `src/invoicecover/term_scorecard/service.py` | `tests/test_term_scorecard.py` |
-| M5 账期裁定 | 账期裁定 | 按复核优先级排序，逐席守恒 | `src/invoicecover/credit_terms/contracts.py` `src/invoicecover/credit_terms/engine.py` `src/invoicecover/credit_terms/service.py` | `tests/test_credit_terms.py` |
+| M5 账期裁定 | 账期裁定 | 按复核优先级排序，逐席守恒；争议回单按去向推演 | `src/invoicecover/credit_terms/contracts.py` `src/invoicecover/credit_terms/engine.py` `src/invoicecover/credit_terms/disputes.py` `src/invoicecover/credit_terms/service.py` | `tests/test_credit_terms.py` `tests/test_disputed_receipts.py` |
 | M6 回款复盘 | 回款复盘 | 校准分布 PSI 与逐账单金额复核 | `src/invoicecover/collection_vintage/contracts.py` `src/invoicecover/collection_vintage/engine.py` `src/invoicecover/collection_vintage/service.py` | `tests/test_collection_vintage.py` |
 
 ## 边界与证据
@@ -27,3 +27,4 @@ AI/ML / 传统ML
 | TRAP-44 | 相邻校准组违序 | 产生错误的业务记录或评分 | PAV 合并并计算 ECE | `src/invoicecover/term_scorecard/engine.py` | `tests/test_term_scorecard.py::test_isotonic_repairs_reversed_probability_order` |
 | TRAP-42 | 追加未来观测 | 产生错误的业务记录或评分 | 历史模型权重不变 | `src/invoicecover/term_scorecard/engine.py` | `tests/test_term_scorecard.py::test_calibration_data_never_changes_training_weights` |
 | TRAP-19 | 超期及高分同时触发 | 产生错误的业务记录或评分 | 先敞口再高分，次序确定 | `src/invoicecover/credit_terms/engine.py` | `tests/test_credit_terms.py::test_competing_rules_keep_conservative_priority_independent_of_input_order` |
+| TRAP-61 | 同号回单指向不同账单 | 搁置耽误续期或猜去向误放高风险户 | 按去向枚举情形推演且实账不变，分歧或超评分范围即待复核 | `src/invoicecover/credit_terms/disputes.py` | `tests/test_disputed_receipts.py::test_out_of_range_scenario_forces_review_even_when_others_agree` |

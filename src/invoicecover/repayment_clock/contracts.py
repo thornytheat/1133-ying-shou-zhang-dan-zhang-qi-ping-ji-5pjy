@@ -38,6 +38,18 @@ class CashEntry:
 
 
 @dataclass(frozen=True)
+class Dispute:
+    receipt: str
+    transfers: tuple[CashTransfer, ...]
+
+    def __post_init__(self):
+        if not self.receipt or len(self.transfers) < 2:
+            raise ValueError("争议回单需要至少两个不同去向")
+        if len(set(self.transfers)) != len(self.transfers):
+            raise ValueError("争议去向存在重复记录")
+
+
+@dataclass(frozen=True)
 class Settlement:
     invoice: str
     outstanding: int
@@ -56,6 +68,8 @@ class Settlement:
 class CashBook:
     statements: tuple[Settlement, ...]
     custody: tuple[CashEntry, ...]
+    transfers: tuple[CashTransfer, ...] = ()
+    disputes: tuple[Dispute, ...] = ()
 
     @property
     def received(self):
